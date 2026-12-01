@@ -1,0 +1,95 @@
+# ScoreBoard
+
+iOS/Android용 로컬 스코어보드 앱 (Flutter, Null-safety).
+
+## 화면 구성 (가로 고정)
+
+```
+┌──────────────────────────┬──────────────────────────┐
+│ ✎            [⏸ 00:21:08 ↻]                    ✎ │
+│                [ 0 ][ 0 ]   ← 세트                │
+│        Player1           │          Player2         │
+│                          │                          │
+│          3               │            0             │
+│                          │                          │
+│                   [🔊  ⇄  ↶]                      │
+│                   [0  세트  ⚙]                     │
+└──────────────────────────┴──────────────────────────┘
+   왼쪽 반쪽 = Player1 색        오른쪽 반쪽 = Player2 색
+```
+
+| 조작 | 동작 |
+|---|---|
+| 좌/우 영역 **더블 탭** | 해당 플레이어 +1 |
+| 좌/우 영역 **터치한 채 끌기**(48px 이상) | 해당 플레이어 -1 |
+| 휴대폰을 **빠르게 돌려 한쪽을 아래로** | 내려간 쪽 +1 |
+| 이름 또는 모서리 ✎ 탭 | 이름 변경 |
+| 타이머 ⏸/▶ · ↻ | 진행 시간 일시정지·재개 · 초기화 (초기화 후 다음 득점부터 다시 시작) |
+| 하단 패널 1줄 | 음성 ON/OFF · 좌우(코트) 교환 · 실행 취소 |
+| 하단 패널 2줄 | 점수 초기화 · 세트 초기화 · 환경설정 |
+
+- 실행 취소(↶)로 득점·감점·초기화를 최근 것부터 되돌릴 수 있습니다. 초기화 직후 알림의 **되돌리기**도 같은 기능입니다.
+- 게임이 끝나면 승리 카드가 뜨고 세트가 +1 됩니다. 실수였다면 **되돌리기**(또는 승자 쪽을 끌어서 -1)로 취소됩니다.
+- 점수·세트·이름·설정은 자동 저장되어 앱을 다시 켜도 유지됩니다.
+- 경기 중 화면이 꺼지지 않습니다.
+
+## 승리 규칙
+
+- **듀스 OFF**: 승리 점수에 먼저 도달하면 승리.
+- **듀스 ON**: 승리 점수에 도달해도 점수 차가 1점이면 계속 진행.
+  2점 차가 되거나 **최대 점수**에 먼저 도달하면 승리.
+  예) 21점 / 최대 30점 → 20:20 듀스, 22:20 승리, 29:29 이후 30점 선취 승리.
+- 점수 범위는 0~31 (승리 점수·최대 점수도 31 이하).
+
+## 폴더 구조
+
+```
+lib/
+  main.dart                      앱 시작, 가로 고정, 화면 꺼짐 방지
+  models/
+    game_rules.dart              승패·듀스 판정 (순수 로직)
+    game_settings.dart           설정 모델
+    theme_preset.dart            색상 테마 5종 (클래식·다크·네온·코트·파스텔)
+    side.dart                    좌/우
+  state/scoreboard_controller.dart  상태 관리 + 저장
+  services/
+    voice_service.dart           한국어 TTS
+    tilt_score_detector.dart     기울여 득점 (자이로+가속도)
+  screens/
+    scoreboard_screen.dart       메인 화면
+    settings_screen.dart         환경설정
+  widgets/
+    score_panel.dart             좌/우 점수 영역 + 제스처
+    center_controls.dart         타이머·세트 상자, 하단 버튼 패널, 승리 카드
+test/                            규칙·컨트롤러·위젯 테스트
+tool/setup_platforms.sh          android/ios 폴더 생성 + 플랫폼 설정
+.github/workflows/build-apk.yml  GitHub Actions APK 빌드
+```
+
+## 실행 방법
+
+### GitHub Actions로 APK 빌드
+1. 이 폴더를 GitHub 저장소에 push (main 브랜치).
+2. Actions → **Build APK** 실행 (push 시 자동 실행).
+3. 분석·테스트·빌드가 끝나면 Artifacts의 `ScoreBoard-apk`에서 APK 다운로드.
+
+### 로컬에서 실행
+```bash
+bash tool/setup_platforms.sh   # android/, ios/ 폴더 생성 + 설정 (최초 1회)
+flutter pub get
+flutter test
+flutter run
+```
+> Windows에서는 Git Bash로 스크립트를 실행하거나, `flutter create --platforms=android,ios --project-name scoreboard .` 후
+> `android/app/src/main/AndroidManifest.xml`의 `<queries>` 안에
+> `<intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>`를 직접 추가하세요.
+
+### iOS
+`bash tool/setup_platforms.sh` 후 `cd ios && pod install`, Xcode에서 서명 팀을 지정하고 실행합니다.
+iPad에서 가로 고정이 되게 하려면 Xcode의 *Requires full screen*을 체크하세요.
+
+## 기울여 득점 동작 방식
+- 세워서 들고 있을 때: 화면에 수직인 축의 회전 방향으로 판단.
+- 바닥에 눕혀 두었을 때: 화면 세로축 회전 방향으로 판단 (가로 방향 좌/우는 가속도계로 자동 보정).
+- 회전 속도 약 290°/s 이상에서만 반응하고, 0.9초 쿨다운으로 원위치 동작은 무시합니다.
+- 민감도는 `TiltScoreDetector`의 `threshold`(기본 5.0 rad/s)로 조절합니다. 설정에서 기능을 끌 수 있습니다.
