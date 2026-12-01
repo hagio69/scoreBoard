@@ -1,0 +1,34 @@
+name: Build IPA (unsigned)
+
+on:
+  workflow_dispatch:   # 수동 실행만
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 플랫폼 폴더 생성 및 설정
+        run: bash tool/setup_platforms.sh
+
+      - run: flutter pub get
+
+      - name: iOS 빌드 (서명 없음)
+        run: flutter build ios --release --no-codesign
+
+      - name: IPA로 묶기
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr ScoreBoard-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScoreBoard-ipa
+          path: ScoreBoard-unsigned.ipa
