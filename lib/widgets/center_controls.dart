@@ -50,6 +50,7 @@ class TopCenterInfo extends StatelessWidget {
 }
 
 /// 세트 표시: 플레이어마다 빈 원 3개, 세트를 따면 바깥쪽부터 채워진 원.
+/// 각 쪽을 탭하면 그 플레이어 세트 +1 (0→1→2→3→0 순환).
 ///  ●○○ | ○○○
 class SetDots extends StatelessWidget {
   const SetDots({super.key, required this.controller});
@@ -93,16 +94,25 @@ class SetDots extends StatelessWidget {
           ),
       ];
       // 왼쪽은 왼쪽(바깥)부터, 오른쪽은 오른쪽(바깥)부터 채움
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: side == Side.left ? dots : dots.reversed.toList(),
+      // 탭하면 세트 +1 (3 다음은 0으로 순환). 손가락으로 누르기 쉽게 터치 영역을 넓힘.
+      return GestureDetector(
+        key: ValueKey('set-group-${side.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => c.cycleSet(side),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: side == Side.left ? dots : dots.reversed.toList(),
+          ),
+        ),
       );
     }
 
     return Semantics(
       label: '세트 ${c.playerAt(Side.left).sets} 대 ${c.playerAt(Side.right).sets}',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: t.chrome,
           borderRadius: BorderRadius.circular(16),
@@ -115,7 +125,7 @@ class SetDots extends StatelessWidget {
             Container(
               width: 1.5,
               height: 18,
-              margin: const EdgeInsets.symmetric(horizontal: 8),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
               color: t.chromeIcon.withValues(alpha: 0.3),
             ),
             group(Side.right),

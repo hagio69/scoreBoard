@@ -50,7 +50,14 @@ class _Snapshot {
   /// 진행 시간 초기화를 취소할 때만 기록된다.
   final _TimerState? timer;
 
-  _Snapshot(this.scores, this.sets, this.gameWinner, this.timer);
+  /// 이 동작 직후 자동 코트 전환이 일어났는지 (실행 취소 시 되돌림).
+  bool autoSwapped = false;
+
+  /// 이 동작 전의 '이번 게임 코트 전환 완료' 상태.
+  final bool courtChangedBefore;
+
+  _Snapshot(this.scores, this.sets, this.gameWinner, this.timer,
+      this.courtChangedBefore);
 }
 
 /// 스코어보드 전체 상태와 규칙을 관리한다. (UI와 분리)
@@ -85,6 +92,12 @@ class ScoreboardController extends ChangeNotifier {
 
   /// 득점(또는 ▶ 버튼)으로 시간이 한 번이라도 시작되었는지.
   bool timerStarted = false;
+
+  /// 이번 게임에서 자동 코트 전환을 이미 했는지 (한 게임에 한 번).
+  bool courtChangedThisGame = false;
+
+  /// 자동 코트 전환이 일어날 때마다 1씩 증가 (화면에서 알림 표시용).
+  final ValueNotifier<int> courtChangeEvents = ValueNotifier<int>(0);
 
   final List<_Snapshot> _history = [];
   SharedPreferences? _prefs;
@@ -138,13 +151,43 @@ class ScoreboardController extends ChangeNotifier {
     if (w != null) {
       players[w].sets++;
       gameWinner = w;
+      // 한 게임(세트)이 끝나면 진행 시간을 멈춘다. 다음 득점 때 다시 작동.
+      _pauseTimer();
       _say('${players[w].name} 승리. '
           '세트 스코어 ${players[w].sets} 대 ${players[1 - w].sets}');
-    } else if (isDeuce) {
-      _say('${p.score} 대 ${o.score}, 듀스');
     } else {
-      _say('${p.score} 대 ${o.score}');
+      final scoreText = isDeuce
+          ? '${p.score} 대 ${o.score}, 듀스'
+          : '${p.score} 대 ${o.score}';
+      if (_shouldAutoCourtChange(p.score)) {
+        _doAutoCourtChange(scoreText);
+      } else {
+        _say(scoreText);
+      }
     }
+    _changed();
+  }
+
+  bool _shouldAutoCourtChange(int scorerScore) =>
+      settings.autoCourtChange &&
+      !courtChangedThisGame &&
+      scorerScore == settings.courtChangeScore;
+
+  void _doAutoCourtChange(String scoreText) {
+    swapped = !swapped;
+    courtChangedThisGame = true;
+    if (_history.isNotEmpty) _history.last.autoSwapped = true;
+    // 음성 출력 버튼이 꺼져 있어도 '코트 체인지'는 알려 준다.
+    announcer?.call(voiceEnabled ? '$scoreText. 코트 체인지' : '코트 체인지');
+    courtChangeEvents.value++;
+  }
+
+  /// 좌우 세트 표시를 탭: 세트 +1, 3을 넘으면 0으로 순환 (0→1→2→3→0).
+  void cycleSet(Side side) {
+    final p = playerAt(side);
+    _pushHistory();
+    p.sets = p.sets >= 3 ? 0 : p.sets + 1;
+    _say('${p.name} 세트 ${p.sets}');
     _changed();
   }
 
@@ -180,6 +223,7 @@ class ScoreboardController extends ChangeNotifier {
       p.score = 0;
     }
     gameWinner = null;
+    courtChangedThisGame = false;
     _say('다음 게임');
     _changed();
   }
@@ -192,6 +236,7 @@ class ScoreboardController extends ChangeNotifier {
       p.score = 0;
     }
     gameWinner = null;
+    courtChangedThisGame = false;
     _say('점수 초기화');
     _changed();
   }
@@ -217,13 +262,18 @@ class ScoreboardController extends ChangeNotifier {
   /// 진행 시간 일시정지 / 재개 (시작 전이면 지금부터 시작).
   void toggleTimer() {
     if (_runningSince != null) {
-      _accumulated = elapsed;
-      _runningSince = null;
+      _pauseTimer();
     } else {
       timerStarted = true;
       _runningSince = DateTime.now();
     }
     _changed();
+  }
+
+  void _pauseTimer() {
+    if (_runningSince == null) return;
+    _accumulated = elapsed;
+    _runningSince = null;
   }
 
   /// 득점하면 진행 시간이 흐르게 한다.
@@ -245,6 +295,8 @@ class ScoreboardController extends ChangeNotifier {
       players[i].sets = s.sets[i];
     }
     gameWinner = s.gameWinner;
+    courtChangedThisGame = s.courtChangedBefore;
+    if (s.autoSwapped) swapped = !swapped;
     final t = s.timer;
     if (t != null) {
       _accumulated = t.accumulated;
@@ -263,6 +315,7 @@ class ScoreboardController extends ChangeNotifier {
       includeTimer
           ? _TimerState(_accumulated, _runningSince, timerStarted)
           : null,
+      courtChangedThisGame,
     ));
     if (_history.length > _maxHistory) _history.removeAt(0);
   }
@@ -322,6 +375,7 @@ class ScoreboardController extends ChangeNotifier {
           since == null ? null : DateTime.fromMillisecondsSinceEpoch(since);
       final w = (j['gameWinner'] as num?)?.toInt();
       gameWinner = (w == 0 || w == 1) ? w : null;
+      courtChangedThisGame = j['courtChangedThisGame'] as bool? ?? false;
     } catch (_) {
       // 저장된 데이터가 손상되었으면 기본값으로 시작한다.
     }
@@ -342,11 +396,18 @@ class ScoreboardController extends ChangeNotifier {
           'timerAccumMs': _accumulated.inMilliseconds,
           'timerRunningSince': _runningSince?.millisecondsSinceEpoch,
           'gameWinner': gameWinner,
+          'courtChangedThisGame': courtChangedThisGame,
         }),
       );
     } catch (_) {
       // 저장 실패는 앱 사용에 지장이 없으므로 무시.
     }
+  }
+
+  @override
+  void dispose() {
+    courtChangeEvents.dispose();
+    super.dispose();
   }
 
   void _changed() {

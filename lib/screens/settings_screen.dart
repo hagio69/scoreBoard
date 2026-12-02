@@ -65,6 +65,20 @@ class SettingsScreen extends StatelessWidget {
                       value: s.deuce,
                       onChanged: (v) => update(s.copyWith(deuce: v)),
                     ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      title: const Text('자동 코트 전환'),
+                      subtitle: Text(
+                        '한 게임에서 한쪽이 ${s.courtChangeScore}점'
+                        '(승리 점수 ${s.targetScore}점의 절반 초과)에 도달하면 '
+                        '좌우를 바꾸고 "코트 체인지"라고 알려 줌',
+                        style: TextStyle(color: t.subText, fontSize: 12),
+                      ),
+                      value: s.autoCourtChange,
+                      onChanged: (v) =>
+                          update(s.copyWith(autoCourtChange: v)),
+                    ),
                   ],
                 ),
                 Padding(
@@ -116,7 +130,7 @@ class SettingsScreen extends StatelessWidget {
                         '• 화면 좌우 더블 탭: 점수 +1\n'
                         '• 화면을 터치한 채 끌기: 점수 -1\n'
                         '• 이름 또는 옆의 연필 아이콘 탭: 이름 변경\n'
-                        '• 세트: 원이 채워진 개수 = 이긴 세트 수\n'
+                        '• 세트: 원이 채워진 개수 = 이긴 세트 수, 원을 탭하면 +1 (3 다음은 0)\n'
                         '• 타이머 ⏸/▶: 진행 시간 일시정지·재개, ↻: 초기화\n'
                         '• 하단 ⇄: 좌우 교환, ↶: 실행 취소, 0: 점수 초기화, SET: 세트 초기화',
                         style: TextStyle(color: t.text, height: 1.6),

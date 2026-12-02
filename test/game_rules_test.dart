@@ -155,6 +155,83 @@ void main() {
       expect(c.players[0].score, 31);
     });
 
+    test('게임(세트)이 끝나면 진행 시간 정지, 다음 득점 때 다시 작동', () {
+      c.updateSettings(
+          const GameSettings(targetScore: 2, maxScore: 2, deuce: false));
+      c.addPoint(Side.left);
+      expect(c.timerRunning, isTrue);
+      c.addPoint(Side.left);
+      expect(c.gameWinner, 0);
+      expect(c.timerRunning, isFalse);
+      c.nextGame();
+      expect(c.timerRunning, isFalse);
+      c.addPoint(Side.right);
+      expect(c.timerRunning, isTrue);
+    });
+
+    test('세트 탭: 0→1→2→3→0 순환, 실행 취소 가능', () {
+      c.cycleSet(Side.left);
+      c.cycleSet(Side.left);
+      c.cycleSet(Side.left);
+      expect(c.players[0].sets, 3);
+      c.cycleSet(Side.left);
+      expect(c.players[0].sets, 0);
+      c.undo();
+      expect(c.players[0].sets, 3);
+      c.swapSides();
+      c.cycleSet(Side.left); // 교환 후 왼쪽은 Player2
+      expect(c.players[1].sets, 1);
+    });
+
+    test('코트 전환 점수: 25→13, 21→11', () {
+      expect(const GameSettings(targetScore: 25).courtChangeScore, 13);
+      expect(const GameSettings(targetScore: 21).courtChangeScore, 11);
+    });
+
+    test('자동 코트 전환: 11점에서 한 번만, 실행 취소·다음 게임', () {
+      final said = <String>[];
+      final cc = ScoreboardController(announcer: said.add);
+      cc.updateSettings(const GameSettings(
+          targetScore: 21, maxScore: 30, autoCourtChange: true));
+      for (var k = 0; k < 10; k++) {
+        cc.addPoint(Side.left);
+      }
+      expect(cc.swapped, isFalse);
+      cc.addPoint(Side.left); // Player1 11점
+      expect(cc.swapped, isTrue);
+      expect(cc.courtChangeEvents.value, 1);
+      expect(said.last, contains('코트 체인지')); // 음성 버튼 꺼져 있어도 안내
+
+      // 실행 취소하면 좌우도 원래대로
+      cc.undo();
+      expect(cc.swapped, isFalse);
+      expect(cc.players[0].score, 10);
+      cc.addPoint(Side.left);
+      expect(cc.swapped, isTrue);
+
+      // 같은 게임에서 상대가 11점이 되어도 다시 바뀌지 않음
+      for (var k = 0; k < 11; k++) {
+        cc.addPoint(Side.left); // 교환 후 왼쪽 = Player2
+      }
+      expect(cc.players[1].score, 11);
+      expect(cc.swapped, isTrue);
+      expect(cc.courtChangeEvents.value, 2);
+
+      // 다음 게임에서는 다시 전환
+      cc.nextGame();
+      for (var k = 0; k < 11; k++) {
+        cc.addPoint(Side.right);
+      }
+      expect(cc.swapped, isFalse);
+    });
+
+    test('자동 코트 전환 꺼져 있으면 바뀌지 않음', () {
+      for (var k = 0; k < 11; k++) {
+        c.addPoint(Side.left);
+      }
+      expect(c.swapped, isFalse);
+    });
+
     test('빈 이름은 기본값으로', () {
       c.renamePlayer(0, '  ');
       expect(c.players[0].name, 'Player1');

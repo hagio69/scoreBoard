@@ -18,12 +18,19 @@ class GameSettings {
   /// 휴대폰을 빠르게 기울여 득점하는 기능 사용 여부.
   final bool motionEnabled;
 
+  /// 자동 코트 전환: 한 게임에서 누군가 [courtChangeScore]에 도달하면 좌우 전환.
+  final bool autoCourtChange;
+
+  /// 코트 전환 점수 = 승리 점수의 절반을 넘는 첫 점수 (25→13, 21→11).
+  int get courtChangeScore => targetScore ~/ 2 + 1;
+
   const GameSettings({
     this.targetScore = 21,
     this.maxScore = 30,
     this.deuce = true,
     this.themeId = 'classic',
     this.motionEnabled = true,
+    this.autoCourtChange = false,
   });
 
   GameSettings copyWith({
@@ -32,6 +39,7 @@ class GameSettings {
     bool? deuce,
     String? themeId,
     bool? motionEnabled,
+    bool? autoCourtChange,
   }) {
     return GameSettings(
       targetScore: targetScore ?? this.targetScore,
@@ -39,6 +47,7 @@ class GameSettings {
       deuce: deuce ?? this.deuce,
       themeId: themeId ?? this.themeId,
       motionEnabled: motionEnabled ?? this.motionEnabled,
+      autoCourtChange: autoCourtChange ?? this.autoCourtChange,
     );
   }
 
@@ -55,6 +64,7 @@ class GameSettings {
         'deuce': deuce,
         'themeId': themeId,
         'motionEnabled': motionEnabled,
+        'autoCourtChange': autoCourtChange,
       };
 
   factory GameSettings.fromJson(Map<String, dynamic> json) {
@@ -65,6 +75,8 @@ class GameSettings {
       deuce: json['deuce'] as bool? ?? d.deuce,
       themeId: json['themeId'] as String? ?? d.themeId,
       motionEnabled: json['motionEnabled'] as bool? ?? d.motionEnabled,
+      autoCourtChange:
+          json['autoCourtChange'] as bool? ?? d.autoCourtChange,
     ).normalized();
   }
 }

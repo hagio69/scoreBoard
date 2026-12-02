@@ -36,12 +36,39 @@ class _ScoreboardScreenState extends State<ScoreboardScreen> {
     if (widget.enableMotion) {
       _tilt = TiltScoreDetector(onTilt: _onTilt)..start();
     }
+    c.courtChangeEvents.addListener(_onCourtChange);
   }
 
   @override
   void dispose() {
+    c.courtChangeEvents.removeListener(_onCourtChange);
     _tilt?.stop();
     super.dispose();
+  }
+
+  /// 자동 코트 전환 알림.
+  void _onCourtChange() {
+    if (!mounted) return;
+    HapticFeedback.heavyImpact();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.swap_horiz_rounded, color: Colors.white),
+            SizedBox(width: 10),
+            Text('코트 체인지! 좌우가 바뀌었어요',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        behavior: SnackBarBehavior.floating,
+        width: 380,
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(label: '되돌리기', onPressed: c.undo),
+      ),
+    );
   }
 
   void _onTilt(Side side) {
