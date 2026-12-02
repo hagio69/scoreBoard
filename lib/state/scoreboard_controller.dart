@@ -83,7 +83,7 @@ class ScoreboardController extends ChangeNotifier {
   Duration _accumulated = Duration.zero;
   DateTime? _runningSince;
 
-  /// 첫 득점(또는 ▶ 버튼)으로 시간이 시작되었는지.
+  /// 득점(또는 ▶ 버튼)으로 시간이 한 번이라도 시작되었는지.
   bool timerStarted = false;
 
   final List<_Snapshot> _history = [];
@@ -132,7 +132,7 @@ class ScoreboardController extends ChangeNotifier {
 
     _pushHistory();
     p.score++;
-    _startTimerIfNeeded();
+    _resumeTimerOnScore();
 
     final w = GameRules.winner(players[0].score, players[1].score, settings);
     if (w != null) {
@@ -226,8 +226,10 @@ class ScoreboardController extends ChangeNotifier {
     _changed();
   }
 
-  void _startTimerIfNeeded() {
-    if (timerStarted) return;
+  /// 득점하면 진행 시간이 흐르게 한다.
+  /// 시작 전이면 시작하고, 일시정지 중이거나 초기화된 상태면 다시 작동시킨다.
+  void _resumeTimerOnScore() {
+    if (_runningSince != null) return;
     timerStarted = true;
     _runningSince = DateTime.now();
   }

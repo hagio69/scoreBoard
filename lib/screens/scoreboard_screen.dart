@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +5,7 @@ import '../models/side.dart';
 import '../services/tilt_score_detector.dart';
 import '../state/scoreboard_controller.dart';
 import '../widgets/center_controls.dart';
+import '../widgets/name_edit_dialog.dart';
 import '../widgets/score_panel.dart';
 import 'settings_screen.dart';
 
@@ -54,29 +53,10 @@ class _ScoreboardScreenState extends State<ScoreboardScreen> {
   }
 
   Future<void> _editName(int index) async {
-    final edit = TextEditingController(text: c.players[index].name);
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('플레이어 ${index + 1} 이름'),
-        content: TextField(
-          controller: edit,
-          autofocus: true,
-          maxLength: 16,
-          textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(hintText: '이름 입력'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, edit.text),
-              child: const Text('저장')),
-        ],
-      ),
+      builder: (_) => NameEditDialog(controller: c, playerIndex: index),
     );
-    // 닫힘 애니메이션 중에도 TextField가 컨트롤러를 쓰므로 여기서 dispose하지 않는다.
     if (result != null) c.renamePlayer(index, result);
   }
 
@@ -112,33 +92,28 @@ class _ScoreboardScreenState extends State<ScoreboardScreen> {
           body: LayoutBuilder(
             builder: (context, box) {
               final pad = MediaQuery.paddingOf(context);
-              final halfW = box.maxWidth / 2;
 
-              // 가운데 컨트롤(상단 타이머·하단 버튼 패널)이 각 반쪽 안쪽을
-              // 차지하는 너비. 점수·이름이 이 영역과 겹치지 않게 한다.
-              const innerReserve = 84.0;
-              final topGap = pad.top + 44;
-              final bottomGap = pad.bottom + 12;
+              // 가운데 위: 타이머(40) + 세트 원(30) → 이 높이까지가 이름 띠
+              final topBand = pad.top + 92;
+              // 가운데 위 컨트롤 폭의 절반 + 여유 (이름이 피해야 할 폭)
+              const innerTop = 96.0;
+              // 가운데 아래 버튼 패널 폭(96)의 절반 + 여유 (점수가 피해야 할 폭)
+              const innerBottom = 58.0;
               final nameFontSize =
-                  (box.maxHeight * 0.075).clamp(16.0, 32.0).toDouble();
+                  (box.maxHeight * 0.075).clamp(18.0, 34.0).toDouble();
 
-              ScorePanel panel(Side side) {
-                final outer = side == Side.left ? pad.left : pad.right;
-                final usable = halfW - outer;
-                return ScorePanel(
-                  key: ValueKey('panel-${side.name}'),
-                  side: side,
-                  controller: c,
-                  onEditName: _editName,
-                  outerPad: outer,
-                  topGap: topGap,
-                  bottomGap: bottomGap,
-                  nameFontSize: nameFontSize,
-                  // 반쪽 가운데 정렬이므로 양쪽에서 innerReserve만큼 비운다
-                  scoreMaxWidth: math.max(60.0, usable - innerReserve * 2),
-                  nameMaxWidth: math.max(60.0, usable - (innerReserve + 12) * 2),
-                );
-              }
+              ScorePanel panel(Side side) => ScorePanel(
+                    key: ValueKey('panel-${side.name}'),
+                    side: side,
+                    controller: c,
+                    onEditName: _editName,
+                    outerPad: side == Side.left ? pad.left : pad.right,
+                    bottomPad: pad.bottom,
+                    topBand: topBand,
+                    innerTop: innerTop,
+                    innerBottom: innerBottom,
+                    nameFontSize: nameFontSize,
+                  );
 
               return Stack(
                 children: [

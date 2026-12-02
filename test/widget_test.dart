@@ -27,6 +27,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(c.players[0].score, 1);
 
+    // 한 번만 탭하면 증가하지 않음
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tapAt(pos);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(c.players[0].score, 1);
+
+    // 오른쪽 더블 탭
+    final right = find.byKey(const ValueKey('panel-right'));
+    final rpos = tester.getCenter(right) + const Offset(40, 40);
+    await tester.tapAt(rpos);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(rpos);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(c.players[1].score, 1);
+
     await tester.dragFrom(pos, const Offset(0, 120));
     await tester.pump(const Duration(milliseconds: 400));
     expect(c.players[0].score, 0);

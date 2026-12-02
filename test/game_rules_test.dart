@@ -80,11 +80,19 @@ void main() {
       expect(c.timerRunning, isFalse);
       c.toggleTimer();
       expect(c.timerRunning, isTrue);
+      // 정지 상태에서 어느 쪽이든 득점하면 다시 작동
+      c.toggleTimer();
+      expect(c.timerRunning, isFalse);
+      c.addPoint(Side.right);
+      expect(c.timerRunning, isTrue);
       c.resetTimer();
       expect(c.timerStarted, isFalse);
       expect(c.elapsed, Duration.zero);
       c.undo();
       expect(c.timerStarted, isTrue);
+      c.resetTimer();
+      c.addPoint(Side.left);
+      expect(c.timerRunning, isTrue);
     });
 
     test('실행 취소는 마지막 변경부터 차례로', () {

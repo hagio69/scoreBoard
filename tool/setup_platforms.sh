@@ -48,4 +48,8 @@ open(p, "w", encoding="utf-8").write(s)
 PY
 fi
 
+# 3) 앱 아이콘(점수판 그림) 생성 → android/ios 아이콘 파일 교체
+flutter pub get
+dart run flutter_launcher_icons
+
 echo "플랫폼 설정 완료"
